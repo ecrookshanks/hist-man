@@ -90,6 +90,9 @@ func readFileLineByLine(file string, hr *HistResult) error {
 	uniques := []string{}
 	r := bufio.NewReader(f)
 
+	// TODO: neet to account for enhanced line format:
+	// : 1797610109:0;brew upgrade gh
+
 	num_lines := 0
 	for {
 		line, err := r.ReadString('\n')
@@ -99,7 +102,7 @@ func readFileLineByLine(file string, hr *HistResult) error {
 			fmt.Printf("Error reading file: %s\n", err)
 		}
 		line = strings.TrimSpace(line)
-
+		// TODO: handle the 'enhanced' format here by stripping of the prefix?
 		counts[line]++
 		num_lines++
 
