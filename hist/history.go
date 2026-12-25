@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"os/user"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -23,8 +24,20 @@ type HistResult struct {
 	DupCounts  map[string]int
 }
 
+var extHistPrefix = regexp.MustCompile(`^:\s*\d+:\d+;`)
+
 const linux_bash_file = "/.bash_history"
 const mac_bash_file = "/.zsh_history"
+
+// stripExtendedPrefix returns the bare command, and whether the line
+// was in extended history format.
+func stripExtendedPrefix(line string) (string, bool) {
+	loc := extHistPrefix.FindStringIndex(line)
+	if loc == nil {
+		return line, false
+	}
+	return line[loc[1]:], true
+}
 
 func GetBashFileStats() (*HistResult, error) {
 	hr := HistResult{}
@@ -35,7 +48,11 @@ func GetBashFileStats() (*HistResult, error) {
 		return nil, err
 	}
 
-	readFileLineByLine(file, &hr)
+	err = readFileLineByLine(file, &hr)
+	if err != nil {
+		fmt.Println(err)
+		return nil, err
+	}
 
 	return &hr, nil
 }
@@ -96,11 +113,14 @@ func readFileLineByLine(file string, hr *HistResult) error {
 	num_lines := 0
 	for {
 		line, err := r.ReadString('\n')
-		if err == io.EOF {
-			break
-		} else if err != nil {
-			fmt.Printf("Error reading file: %s\n", err)
+		if err != nil && err != io.EOF {
+			return fmt.Errorf("reading history file: %w", err)
 		}
+		if err == io.EOF && line == "" {
+			break
+		}
+
+		line, _ = stripExtendedPrefix(line)
 		line = strings.TrimSpace(line)
 		// TODO: handle the 'enhanced' format here by stripping of the prefix?
 		counts[line]++
@@ -137,14 +157,14 @@ func readFileLineByLine(file string, hr *HistResult) error {
 }
 
 func FindMaxDupValueAndName(dups map[string]int) (string, int) {
-	max := 0
+	numMax := 0
 	maxKey := ""
 	for k, v := range dups {
-		if v > max {
-			max = v
+		if v > numMax {
+			numMax = v
 			maxKey = k
 		}
 	}
 
-	return maxKey, max
+	return maxKey, numMax
 }
