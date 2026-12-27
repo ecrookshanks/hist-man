@@ -11,13 +11,14 @@ import (
 )
 
 type ShowOptions struct {
-	showBeginning  bool
-	showLatest     bool
-	showCount      int
-	showDup        bool
-	showUniqueVals bool
-	showAll        bool
-	showMaxDup     bool
+	showBeginning   bool
+	showLatest      bool
+	showCount       int
+	showDup         bool
+	showUniqueVals  bool
+	showAll         bool
+	showMaxDup      bool
+	showLineNumbers bool
 }
 
 func NewShowOptions() *ShowOptions {
@@ -35,6 +36,8 @@ var longDesc string = `Show a subset of entries in the bash (or zsh) history fil
 		hist-man show -u 		// show the unique entries.
 		hist-man show -d		// show only the duplicated entries.
 		hist-man show -dm		// show the single most duplicated entry.
+		hist-man show -l		// include line numbers (combines with the flags above).
+		hist-man show -dl		// duplicated entries with the line number of the latest one.
 
 		** potential additions **
 		hist-man show -dn		// show the 10 latest duplicated entries.
@@ -60,8 +63,17 @@ func CreateShowCmd() *cobra.Command {
 	showCmd.Flags().BoolVarP(&o.showDup, "dupes", "d", false, "Show the duplicate entries.")
 	showCmd.Flags().BoolVarP(&o.showUniqueVals, "unique", "u", false, "Show unique entries.")
 	showCmd.Flags().BoolVarP(&o.showMaxDup, "max-dup", "m", false, "(use with -d) Show the maximum duplicated entry")
+	showCmd.Flags().BoolVarP(&o.showLineNumbers, "line-numbers", "l", false, "Show the original line number of each entry.")
 
 	return showCmd
+}
+
+// formatEntry prefixes the entry with its line number when withNum is set.
+func formatEntry(line string, num int, withNum bool) string {
+	if !withNum {
+		return line
+	}
+	return fmt.Sprintf("%6d  %s", num, line)
 }
 
 func mainCommandHandler(o *ShowOptions) func(cmd *cobra.Command, args []string) {
@@ -76,8 +88,8 @@ func mainCommandHandler(o *ShowOptions) func(cmd *cobra.Command, args []string) 
 
 		if o.showBeginning {
 			fmt.Printf("*** Oldest %d enties:\n", o.showCount)
-			for _, ln := range results.All[0:o.showCount] {
-				fmt.Println(ln)
+			for i, ln := range results.All[0:o.showCount] {
+				fmt.Println(formatEntry(ln, i+1, o.showLineNumbers))
 			}
 			return
 		}
@@ -85,8 +97,9 @@ func mainCommandHandler(o *ShowOptions) func(cmd *cobra.Command, args []string) 
 		if o.showLatest {
 			fmt.Printf("*** Most recent %d entries:\n", o.showCount)
 			elements := len(results.All)
-			for _, ln := range results.All[elements-o.showCount : elements] {
-				fmt.Println(ln)
+			first := elements - o.showCount
+			for i, ln := range results.All[first:elements] {
+				fmt.Println(formatEntry(ln, first+i+1, o.showLineNumbers))
 			}
 			o.showAll = false
 			return
@@ -97,12 +110,15 @@ func mainCommandHandler(o *ShowOptions) func(cmd *cobra.Command, args []string) 
 				maxKey, max := hist.FindMaxDupValueAndName(results.DupCounts)
 
 				fmt.Printf("\"%s\" is the most duplicated entry, total %d repeats", maxKey, max)
+				if o.showLineNumbers {
+					fmt.Printf(" (last at line %d)", results.LastLine[maxKey])
+				}
 				o.showAll = false
 				return
 			}
 			fmt.Println("*** All the duplicated entries: ")
 			for _, ln := range results.DupVals {
-				fmt.Println(ln)
+				fmt.Println(formatEntry(ln, results.LastLine[ln], o.showLineNumbers))
 			}
 			o.showAll = false
 		}
@@ -110,7 +126,7 @@ func mainCommandHandler(o *ShowOptions) func(cmd *cobra.Command, args []string) 
 		if o.showUniqueVals {
 			fmt.Println("*** All the unique entries:")
 			for _, ln := range results.UniqueVals {
-				fmt.Println(ln)
+				fmt.Println(formatEntry(ln, results.LastLine[ln], o.showLineNumbers))
 			}
 			o.showAll = false
 		}
@@ -121,8 +137,8 @@ func mainCommandHandler(o *ShowOptions) func(cmd *cobra.Command, args []string) 
 		//
 		if o.showAll {
 			fmt.Println("All entries in the history file:")
-			for _, ln := range results.All {
-				fmt.Println(ln)
+			for i, ln := range results.All {
+				fmt.Println(formatEntry(ln, i+1, o.showLineNumbers))
 			}
 		}
 	}

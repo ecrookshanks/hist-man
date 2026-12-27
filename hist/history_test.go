@@ -93,6 +93,17 @@ func Test_showSingleMostDuplicatedEntry(t *testing.T) {
 	}
 }
 
+func Test_lastLineNumbers(t *testing.T) {
+	results, err := TestHistory("../test_files/test4.txt")
+	if err != nil {
+		t.Fatal("Error in test")
+	}
+
+	checkIntValue(t, "Last line of repeated command_one", 13, results.LastLine["command_one"])
+
+	checkIntValue(t, "Last line of unique command_four", 18, results.LastLine["command_four"])
+}
+
 func checkIntValue(t *testing.T, valueDesc string, expected int, actual int) {
 	if expected != actual {
 		t.Errorf("%s wrong! Expected %d and got %d!", valueDesc, expected, actual)
