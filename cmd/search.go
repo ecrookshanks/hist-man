@@ -5,6 +5,7 @@ package cmd
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/ecrookshanks/hist-man/hist"
@@ -16,6 +17,7 @@ var showAll bool
 var searchUnique bool
 var searchDuplicates bool
 var caseInsensitive bool
+var useRegex bool
 
 // searchCmd represents the search command
 var searchCmd = &cobra.Command{
@@ -35,6 +37,7 @@ var searchCmd = &cobra.Command{
 	hist-man search -a dnf 		// returns all the instances of the dnf command.
 	hist-man search -au dnf		// returns all the instances of dnf from the unique entries.
 	hist-man search -i DnF		// returns the first instance of case insensitive DnF
+	hist-man search -r "^git (pull|push)"	// returns the first instance matching the regular expression.
 	
 	`,
 	Run: runHandler,
@@ -45,6 +48,12 @@ func runHandler(cmd *cobra.Command, args []string) {
 
 	if toSearch == "" {
 		fmt.Println("You must specify a search term")
+		return
+	}
+
+	matches, err := newMatcher(toSearch, useRegex, caseInsensitive)
+	if err != nil {
+		fmt.Println("Invalid regular expression:", err)
 		return
 	}
 
@@ -72,7 +81,7 @@ func runHandler(cmd *cobra.Command, args []string) {
 	}
 
 	for _, lineVal := range searchSource {
-		if findMatch(lineVal, toSearch) {
+		if matches(lineVal) {
 			if !showAll {
 				fmt.Println("Found first match!")
 				fmt.Println("Full Line: " + lineVal)
@@ -88,16 +97,30 @@ func runHandler(cmd *cobra.Command, args []string) {
 	fmt.Println("No match found for " + toSearch)
 }
 
-func findMatch(line string, toMatch string) bool {
-	if caseInsensitive {
-		toMatch = strings.ToLower(toMatch)
-		line = strings.ToLower(line)
+// newMatcher returns a function reporting whether a history line matches the
+// search term, which is either a plain substring or a regular expression.
+func newMatcher(toMatch string, isRegex bool, ignoreCase bool) (func(line string) bool, error) {
+	if isRegex {
+		if ignoreCase {
+			toMatch = "(?i)" + toMatch
+		}
+		re, err := regexp.Compile(toMatch)
+		if err != nil {
+			return nil, err
+		}
+		return re.MatchString, nil
 	}
 
-	if strings.Contains(line, toMatch) {
-		return true
+	if ignoreCase {
+		toMatch = strings.ToLower(toMatch)
+		return func(line string) bool {
+			return strings.Contains(strings.ToLower(line), toMatch)
+		}, nil
 	}
-	return false
+
+	return func(line string) bool {
+		return strings.Contains(line, toMatch)
+	}, nil
 }
 
 func init() {
@@ -116,4 +139,5 @@ func init() {
 	searchCmd.Flags().BoolVarP(&searchUnique, "unique", "u", false, "Search only in unique entries.")
 	searchCmd.Flags().BoolVarP(&searchDuplicates, "dupes", "d", false, "Search only in duplicate entries.")
 	searchCmd.Flags().BoolVarP(&caseInsensitive, "insensitive", "i", false, "Search case-insensitive.")
+	searchCmd.Flags().BoolVarP(&useRegex, "regex", "r", false, "Treat the search term as a regular expression.")
 }

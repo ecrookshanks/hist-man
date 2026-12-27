@@ -39,5 +39,6 @@ This command allows for searching of the history file entries.
    -d, --dupes       Search only in duplicate entries.
    -h, --help        help for search
    -i, --insensitive Search case-insensitive.
+   -r, --regex       Treat the search term as a regular expression (Go RE2 syntax).
    -u, --unique      Search only in unique entries.
 ```
