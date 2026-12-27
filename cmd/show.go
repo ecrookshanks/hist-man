@@ -4,7 +4,9 @@ Copyright © 2025 NAME HERE <EMAIL ADDRESS>
 package cmd
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 
 	"github.com/ecrookshanks/hist-man/hist"
 	"github.com/spf13/cobra"
@@ -76,6 +78,15 @@ func formatEntry(line string, num int, withNum bool) string {
 	return fmt.Sprintf("%6d  %s", num, line)
 }
 
+// sortByLastLine returns a copy of entries in ascending line number order.
+func sortByLastLine(entries []string, lastLine map[string]int) []string {
+	sorted := slices.Clone(entries)
+	slices.SortFunc(sorted, func(a, b string) int {
+		return cmp.Compare(lastLine[a], lastLine[b])
+	})
+	return sorted
+}
+
 func mainCommandHandler(o *ShowOptions) func(cmd *cobra.Command, args []string) {
 	return func(cmd *cobra.Command, args []string) {
 
@@ -117,7 +128,7 @@ func mainCommandHandler(o *ShowOptions) func(cmd *cobra.Command, args []string) 
 				return
 			}
 			fmt.Println("*** All the duplicated entries: ")
-			for _, ln := range results.DupVals {
+			for _, ln := range sortByLastLine(results.DupVals, results.LastLine) {
 				fmt.Println(formatEntry(ln, results.LastLine[ln], o.showLineNumbers))
 			}
 			o.showAll = false
