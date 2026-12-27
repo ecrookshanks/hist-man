@@ -22,6 +22,7 @@ type HistResult struct {
 	DupVals    []string
 	UniqueVals []string
 	DupCounts  map[string]int
+	LastLine   map[string]int // 1-based line of each entry's latest occurrence
 }
 
 var extHistPrefix = regexp.MustCompile(`^:\s*\d+:\d+;`)
@@ -102,6 +103,7 @@ func readFileLineByLine(file string, hr *HistResult) error {
 	hr.Size = info.Size()
 
 	counts := make(map[string]int)
+	lastLine := make(map[string]int)
 	lines := []string{}
 	dups := []string{}
 	uniques := []string{}
@@ -125,6 +127,7 @@ func readFileLineByLine(file string, hr *HistResult) error {
 		// TODO: handle the 'enhanced' format here by stripping of the prefix?
 		counts[line]++
 		num_lines++
+		lastLine[line] = num_lines
 
 		lines = append(lines, line)
 
@@ -151,6 +154,7 @@ func readFileLineByLine(file string, hr *HistResult) error {
 	hr.DupVals = dups
 	hr.UniqueVals = uniques
 	hr.DupCounts = counts
+	hr.LastLine = lastLine
 
 	return nil
 

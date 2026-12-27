@@ -31,6 +31,7 @@ This command will simply print the entire contents of bash_history by default (s
    -u           show the unique entries.
    -d	        show only the duplicated entries.
    -dm          show the single most duplicated entry.
+   -l           include the original line number (latest occurrence for duplicates).
 ```
 ### search
 This command allows for searching of the history file entries.
